@@ -2,7 +2,7 @@ import React from 'react';
 import { Mic, MicOff } from 'lucide-react';
 import { useAccessibility, useSpeechInput } from '../../context/AccessibilityContext';
 
-const VoiceInputButton = ({ onTranscript, label, className = '' }) => {
+const VoiceInputButton = ({ onTranscript, label, className = '', speechLanguage }) => {
   const { t } = useAccessibility();
   const { listening, speechError, start, stop } = useSpeechInput();
 
@@ -10,7 +10,7 @@ const VoiceInputButton = ({ onTranscript, label, className = '' }) => {
     <div className={`flex flex-col items-center ${className}`}>
       <button
         type="button"
-        onClick={() => (listening ? stop() : start(onTranscript))}
+        onClick={() => (listening ? stop() : start(onTranscript, speechLanguage))}
         aria-label={listening ? t('stopListening') : `${t('speak')}: ${label}`}
         aria-pressed={listening}
         className={`min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-bold transition-colors ${

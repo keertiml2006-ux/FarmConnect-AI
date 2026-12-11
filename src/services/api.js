@@ -1,7 +1,53 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '')
-  || (import.meta.env.DEV
-    ? `${window.location.protocol}//${window.location.hostname}:8000`
-    : window.location.origin);
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '') || '';
+const developmentApiUrl = import.meta.env.DEV
+  ? `${window.location.protocol}//${window.location.hostname}:8000`
+  : '';
+const API_BASE_URL = configuredApiUrl || developmentApiUrl;
+
+const getApiConfigurationError = () => {
+  if (!API_BASE_URL) {
+    return 'Production API is not configured. Set VITE_API_URL in Vercel to the deployed FastAPI HTTPS URL, then redeploy.';
+  }
+
+  if (!configuredApiUrl) return '';
+
+  let apiUrl;
+  try {
+    apiUrl = new URL(configuredApiUrl);
+  } catch {
+    return 'VITE_API_URL must be an absolute URL for the deployed FastAPI service.';
+  }
+
+  if (!['http:', 'https:'].includes(apiUrl.protocol)) {
+    return 'VITE_API_URL must use HTTP or HTTPS.';
+  }
+
+  if (import.meta.env.PROD && apiUrl.protocol !== 'https:') {
+    return 'Production VITE_API_URL must use HTTPS.';
+  }
+
+  if (
+    import.meta.env.PROD &&
+    ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].includes(apiUrl.hostname)
+  ) {
+    return 'Production VITE_API_URL cannot point to localhost. Set it to the deployed FastAPI HTTPS URL.';
+  }
+
+  if (import.meta.env.PROD && apiUrl.origin === window.location.origin) {
+    return 'Production VITE_API_URL points to the frontend host. Set it to the separate deployed FastAPI service URL.';
+  }
+
+  return '';
+};
+
+const API_CONFIGURATION_ERROR = getApiConfigurationError();
+
+const apiFetch = (url, options) => {
+  if (API_CONFIGURATION_ERROR) {
+    throw new Error(API_CONFIGURATION_ERROR);
+  }
+  return globalThis.fetch(url, options);
+};
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('fc_token') || sessionStorage.getItem('fc_token');
@@ -40,7 +86,7 @@ export const api = {
   async register(userData) {
     let res;
     try {
-      res = await fetch(`${API_BASE_URL}/api/auth/register`, {
+      res = await apiFetch(`${API_BASE_URL}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(userData)
@@ -57,7 +103,7 @@ export const api = {
   },
 
   async login(identifier, password, rememberMe = false) {
-    const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, password, remember_me: rememberMe })
@@ -66,14 +112,14 @@ export const api = {
   },
 
   async getCurrentUser() {
-    const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/auth/me`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async updatePreferredLanguage(language) {
-    const res = await fetch(`${API_BASE_URL}/api/auth/preferences`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/auth/preferences`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify({ preferred_language: language })
@@ -82,7 +128,7 @@ export const api = {
   },
 
   async chatWithAssistant(language, messages) {
-    const res = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/assistant/chat`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({ language, messages })
@@ -91,7 +137,7 @@ export const api = {
   },
 
   async forgotPassword(identifier) {
-    const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier })
@@ -100,7 +146,7 @@ export const api = {
   },
 
   async resetPassword(token, newPassword) {
-    const res = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/auth/reset-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, new_password: newPassword })
@@ -110,21 +156,21 @@ export const api = {
 
   // Dashboards
   async getFarmerDashboard() {
-    const res = await fetch(`${API_BASE_URL}/api/dashboard/farmer`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/dashboard/farmer`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getWorkerDashboard() {
-    const res = await fetch(`${API_BASE_URL}/api/dashboard/worker`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/dashboard/worker`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getAdminDashboard() {
-    const res = await fetch(`${API_BASE_URL}/api/dashboard/admin`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/dashboard/admin`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -132,14 +178,14 @@ export const api = {
 
   // Profiles
   async getFarmerProfile() {
-    const res = await fetch(`${API_BASE_URL}/api/profiles/farmer/me`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/profiles/farmer/me`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async updateFarmerProfile(data) {
-    const res = await fetch(`${API_BASE_URL}/api/profiles/farmer/me`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/profiles/farmer/me`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -148,14 +194,14 @@ export const api = {
   },
 
   async getWorkerProfile() {
-    const res = await fetch(`${API_BASE_URL}/api/profiles/worker/me`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/profiles/worker/me`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async updateWorkerProfile(data) {
-    const res = await fetch(`${API_BASE_URL}/api/profiles/worker/me`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/profiles/worker/me`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -165,7 +211,7 @@ export const api = {
 
   async searchWorkers(params = {}) {
     const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE_URL}/api/profiles/workers?${query}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/profiles/workers?${query}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -173,34 +219,34 @@ export const api = {
 
   // Reference Catalogs
   async getCrops() {
-    const res = await fetch(`${API_BASE_URL}/api/reference/crops`);
+    const res = await apiFetch(`${API_BASE_URL}/api/reference/crops`);
     return handleResponse(res);
   },
 
   async getSkills() {
-    const res = await fetch(`${API_BASE_URL}/api/reference/skills`);
+    const res = await apiFetch(`${API_BASE_URL}/api/reference/skills`);
     return handleResponse(res);
   },
 
   async getTasks() {
-    const res = await fetch(`${API_BASE_URL}/api/reference/tasks`);
+    const res = await apiFetch(`${API_BASE_URL}/api/reference/tasks`);
     return handleResponse(res);
   },
 
   async getEquipment() {
-    const res = await fetch(`${API_BASE_URL}/api/reference/equipment`);
+    const res = await apiFetch(`${API_BASE_URL}/api/reference/equipment`);
     return handleResponse(res);
   },
 
   async getEquipmentListings() {
-    const res = await fetch(`${API_BASE_URL}/api/equipment/listings`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/equipment/listings`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async createEquipmentListing(data) {
-    const res = await fetch(`${API_BASE_URL}/api/equipment/listings`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/equipment/listings`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -209,7 +255,7 @@ export const api = {
   },
 
   async updateEquipmentListing(listingId, data) {
-    const res = await fetch(`${API_BASE_URL}/api/equipment/listings/${listingId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/equipment/listings/${listingId}`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -218,14 +264,14 @@ export const api = {
   },
 
   async getEquipmentRequests() {
-    const res = await fetch(`${API_BASE_URL}/api/equipment/requests`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/equipment/requests`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async createEquipmentRequest(data) {
-    const res = await fetch(`${API_BASE_URL}/api/equipment/requests`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/equipment/requests`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -234,7 +280,7 @@ export const api = {
   },
 
   async updateEquipmentRequest(requestId, status) {
-    const res = await fetch(`${API_BASE_URL}/api/equipment/requests/${requestId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/equipment/requests/${requestId}`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
       body: JSON.stringify({ status })
@@ -243,13 +289,13 @@ export const api = {
   },
 
   async getKarnatakaDistricts() {
-    const res = await fetch(`${API_BASE_URL}/api/reference/karnataka-districts`);
+    const res = await apiFetch(`${API_BASE_URL}/api/reference/karnataka-districts`);
     return handleResponse(res);
   },
 
   // Agricultural Job Postings & Farmer Operations
   async createJob(jobData) {
-    const res = await fetch(`${API_BASE_URL}/api/jobs`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/jobs`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(jobData)
@@ -260,28 +306,28 @@ export const api = {
   async getFarmerJobs(params = {}) {
     const query = new URLSearchParams(params).toString();
     const url = query ? `${API_BASE_URL}/api/jobs?${query}` : `${API_BASE_URL}/api/jobs`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getFarmerDashboardSummary() {
-    const res = await fetch(`${API_BASE_URL}/api/jobs/summary/farmer`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/jobs/summary/farmer`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getJobDetails(jobId) {
-    const res = await fetch(`${API_BASE_URL}/api/jobs/${jobId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/jobs/${jobId}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async updateJob(jobId, jobData) {
-    const res = await fetch(`${API_BASE_URL}/api/jobs/${jobId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/jobs/${jobId}`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(jobData)
@@ -290,7 +336,7 @@ export const api = {
   },
 
   async cancelJob(jobId) {
-    const res = await fetch(`${API_BASE_URL}/api/jobs/${jobId}/cancel`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/jobs/${jobId}/cancel`, {
       method: 'PATCH',
       headers: getAuthHeaders()
     });
@@ -298,7 +344,7 @@ export const api = {
   },
 
   async deleteJob(jobId) {
-    const res = await fetch(`${API_BASE_URL}/api/jobs/${jobId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/jobs/${jobId}`, {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
@@ -307,14 +353,14 @@ export const api = {
 
   // Worker Dashboard & Applications System
   async getWorkerDashboardSummary() {
-    const res = await fetch(`${API_BASE_URL}/api/dashboard/worker-summary`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/dashboard/worker-summary`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async applyForJob(applicationData) {
-    const res = await fetch(`${API_BASE_URL}/api/applications`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(applicationData)
@@ -325,7 +371,7 @@ export const api = {
   async getWorkerApplications(params = {}) {
     const query = new URLSearchParams(params).toString();
     const url = query ? `${API_BASE_URL}/api/applications/worker?${query}` : `${API_BASE_URL}/api/applications/worker`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -334,21 +380,21 @@ export const api = {
   async getFarmerApplications(params = {}) {
     const query = new URLSearchParams(params).toString();
     const url = query ? `${API_BASE_URL}/api/applications/farmer?${query}` : `${API_BASE_URL}/api/applications/farmer`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getApplicationDetails(applicationId) {
-    const res = await fetch(`${API_BASE_URL}/api/applications/${applicationId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications/${applicationId}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async acceptApplication(applicationId) {
-    const res = await fetch(`${API_BASE_URL}/api/applications/${applicationId}/accept`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications/${applicationId}/accept`, {
       method: 'PATCH',
       headers: getAuthHeaders()
     });
@@ -356,7 +402,7 @@ export const api = {
   },
 
   async rejectApplication(applicationId) {
-    const res = await fetch(`${API_BASE_URL}/api/applications/${applicationId}/reject`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications/${applicationId}/reject`, {
       method: 'PATCH',
       headers: getAuthHeaders()
     });
@@ -364,7 +410,7 @@ export const api = {
   },
 
   async withdrawApplication(applicationId) {
-    const res = await fetch(`${API_BASE_URL}/api/applications/${applicationId}/withdraw`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications/${applicationId}/withdraw`, {
       method: 'PATCH',
       headers: getAuthHeaders()
     });
@@ -375,21 +421,21 @@ export const api = {
   async getBookings(params = {}) {
     const query = new URLSearchParams(params).toString();
     const url = query ? `${API_BASE_URL}/api/bookings?${query}` : `${API_BASE_URL}/api/bookings`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getBookingDetails(bookingId) {
-    const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/bookings/${bookingId}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async completeBooking(bookingId) {
-    const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}/complete`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/bookings/${bookingId}/complete`, {
       method: 'PATCH',
       headers: getAuthHeaders()
     });
@@ -397,7 +443,7 @@ export const api = {
   },
 
   async cancelBooking(bookingId) {
-    const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}/cancel`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/bookings/${bookingId}/cancel`, {
       method: 'PATCH',
       headers: getAuthHeaders()
     });
@@ -406,28 +452,28 @@ export const api = {
 
   // AI-Based Agricultural Labour Matching System
   async getRecommendedWorkersForJob(jobId, limit = 50) {
-    const res = await fetch(`${API_BASE_URL}/api/matching/jobs/${jobId}/workers?limit=${limit}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/matching/jobs/${jobId}/workers?limit=${limit}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getRecommendedJobsForWorker(limit = 50) {
-    const res = await fetch(`${API_BASE_URL}/api/matching/worker/recommended-jobs?limit=${limit}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/matching/worker/recommended-jobs?limit=${limit}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getJobMatchingSummary(jobId) {
-    const res = await fetch(`${API_BASE_URL}/api/matching/jobs/${jobId}/summary`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/matching/jobs/${jobId}/summary`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async inviteWorkerForJob(jobId, workerId) {
-    const res = await fetch(`${API_BASE_URL}/api/matching/jobs/${jobId}/invite/${workerId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/matching/jobs/${jobId}/invite/${workerId}`, {
       method: 'POST',
       headers: getAuthHeaders()
     });
@@ -436,7 +482,7 @@ export const api = {
 
   // Worker Attendance Management System
   async markAttendance(data) {
-    const res = await fetch(`${API_BASE_URL}/api/attendance/mark`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/attendance/mark`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -445,7 +491,7 @@ export const api = {
   },
 
   async markBatchAttendance(records) {
-    const res = await fetch(`${API_BASE_URL}/api/attendance/mark-batch`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/attendance/mark-batch`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({ records })
@@ -460,7 +506,7 @@ export const api = {
     if (params.status && params.status !== 'ALL') query.append('status', params.status);
     const qs = query.toString();
     const url = qs ? `${API_BASE_URL}/api/attendance/farmer?${qs}` : `${API_BASE_URL}/api/attendance/farmer`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -472,7 +518,7 @@ export const api = {
     if (params.attendance_date) query.append('attendance_date', params.attendance_date);
     const qs = query.toString();
     const url = qs ? `${API_BASE_URL}/api/attendance/farmer/summary?${qs}` : `${API_BASE_URL}/api/attendance/farmer/summary`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -480,14 +526,14 @@ export const api = {
 
   async getJobAttendanceRoster(jobId, attendanceDate = '') {
     const query = attendanceDate ? `?attendance_date=${encodeURIComponent(attendanceDate)}` : '';
-    const res = await fetch(`${API_BASE_URL}/api/attendance/job/${jobId}${query}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/attendance/job/${jobId}${query}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async updateAttendance(attendanceId, data) {
-    const res = await fetch(`${API_BASE_URL}/api/attendance/${attendanceId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/attendance/${attendanceId}`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -500,7 +546,7 @@ export const api = {
     if (params.status && params.status !== 'ALL') query.append('status', params.status);
     const qs = query.toString();
     const url = qs ? `${API_BASE_URL}/api/attendance/worker?${qs}` : `${API_BASE_URL}/api/attendance/worker`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -514,7 +560,7 @@ export const api = {
     if (params.status && params.status !== 'ALL') query.append('status', params.status);
     const qs = query.toString();
     const url = qs ? `${API_BASE_URL}/api/payments/farmer?${qs}` : `${API_BASE_URL}/api/payments/farmer`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -525,7 +571,7 @@ export const api = {
     if (params.status && params.status !== 'ALL') query.append('status', params.status);
     const qs = query.toString();
     const url = qs ? `${API_BASE_URL}/api/payments/worker?${qs}` : `${API_BASE_URL}/api/payments/worker`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -536,21 +582,21 @@ export const api = {
     if (params.job_id) query.append('job_id', params.job_id);
     const qs = query.toString();
     const url = qs ? `${API_BASE_URL}/api/payments/summary/farmer?${qs}` : `${API_BASE_URL}/api/payments/summary/farmer`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async getWorkerPaymentSummary() {
-    const res = await fetch(`${API_BASE_URL}/api/payments/summary/worker`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/payments/summary/worker`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async calculateWages(data = {}) {
-    const res = await fetch(`${API_BASE_URL}/api/payments/calculate`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/payments/calculate`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -559,7 +605,7 @@ export const api = {
   },
 
   async recordPayment(paymentData) {
-    const res = await fetch(`${API_BASE_URL}/api/payments/record`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/payments/record`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(paymentData)
@@ -568,7 +614,7 @@ export const api = {
   },
 
   async getPaymentDetails(paymentId) {
-    const res = await fetch(`${API_BASE_URL}/api/payments/${paymentId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/payments/${paymentId}`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
@@ -576,14 +622,14 @@ export const api = {
 
   // Notification methods
   async getNotifications() {
-    const res = await fetch(`${API_BASE_URL}/api/applications/notifications`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications/notifications`, {
       headers: getAuthHeaders()
     });
     return handleResponse(res);
   },
 
   async markNotificationRead(notificationId) {
-    const res = await fetch(`${API_BASE_URL}/api/applications/notifications/${notificationId}/read`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications/notifications/${notificationId}/read`, {
       method: 'PUT',
       headers: getAuthHeaders()
     });
@@ -591,7 +637,7 @@ export const api = {
   },
 
   async markAllNotificationsRead() {
-    const res = await fetch(`${API_BASE_URL}/api/applications/notifications/read-all`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/applications/notifications/read-all`, {
       method: 'PUT',
       headers: getAuthHeaders()
     });

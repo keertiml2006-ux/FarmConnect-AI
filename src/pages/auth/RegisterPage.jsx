@@ -1,25 +1,72 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { 
-  Sprout, 
-  Users, 
-  Tractor, 
-  ShieldCheck, 
-  CheckCircle2, 
-  AlertCircle, 
-  Lock, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  ArrowRight,
+  AlertCircle,
   Eye,
-  EyeOff
+  EyeOff,
+  Sprout,
+  Tractor,
+  Users
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import Button from '../../components/common/Button';
 import LanguageSelector from '../../components/common/LanguageSelector';
 import VoiceInputButton from '../../components/common/VoiceInputButton';
+import RegistrationVoiceAssistant, {
+  RegistrationInstructionSpeakerButton
+} from '../../components/auth/RegistrationVoiceAssistant';
+
+const FIELD_INSTRUCTIONS = {
+  en: {
+    role: 'Choose whether you are registering as a farmer or agricultural worker. Machinery providers can use the existing provider option.',
+    name: 'Enter your full name. Check the spelling before continuing.',
+    mobile: 'Enter your mobile number and check each digit.',
+    email: 'Enter an email address you can access. You will use it to sign in.',
+    password: 'Type a password with at least six characters. Do not speak or share your password.',
+    confirmPassword: 'Type the same password again. Do not speak your password.',
+    village: 'Enter the village or town where you live or work.',
+    district: 'Choose the district where you live or work.',
+    state: 'Enter the state where you live or work.',
+    provider: 'Enter your machinery or farm service business name.',
+    skills: 'Select all agricultural activities you are able to do.',
+    wage: 'Enter the daily wage you expect, in rupees.',
+    availability: 'Select the days you are usually available.',
+    terms: 'Read and accept the terms and privacy policy to continue.'
+  },
+  kn: {
+    role: 'ನೀವು ರೈತರಾಗಿ ಅಥವಾ ಕೃಷಿ ಕಾರ್ಮಿಕರಾಗಿ ನೋಂದಾಯಿಸುತ್ತಿದ್ದೀರಾ ಎಂದು ಆಯ್ಕೆಮಾಡಿ. ಯಂತ್ರೋಪಕರಣ ಒದಗಿಸುವವರು ಈಗಿರುವ ಆಯ್ಕೆಯನ್ನು ಬಳಸಬಹುದು.',
+    name: 'ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ. ಮುಂದುವರಿಯುವ ಮೊದಲು ಅಕ್ಷರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
+    mobile: 'ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ. ಪ್ರತಿ ಅಂಕಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.',
+    email: 'ನೀವು ಬಳಸುವ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ. ಸೈನ್ ಇನ್ ಮಾಡಲು ಇದನ್ನು ಬಳಸಿ.',
+    password: 'ಕನಿಷ್ಠ ಆರು ಅಕ್ಷರಗಳ ಗುಪ್ತಪದವನ್ನು ಟೈಪ್ ಮಾಡಿ. ಗುಪ್ತಪದವನ್ನು ಹೇಳಬೇಡಿ ಅಥವಾ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ.',
+    confirmPassword: 'ಅದೇ ಗುಪ್ತಪದವನ್ನು ಮತ್ತೊಮ್ಮೆ ಟೈಪ್ ಮಾಡಿ. ಗುಪ್ತಪದವನ್ನು ಹೇಳಬೇಡಿ.',
+    village: 'ನೀವು ವಾಸಿಸುವ ಅಥವಾ ಕೆಲಸ ಮಾಡುವ ಗ್ರಾಮ ಅಥವಾ ಪಟ್ಟಣವನ್ನು ನಮೂದಿಸಿ.',
+    district: 'ನೀವು ವಾಸಿಸುವ ಅಥವಾ ಕೆಲಸ ಮಾಡುವ ಜಿಲ್ಲೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
+    state: 'ನೀವು ವಾಸಿಸುವ ಅಥವಾ ಕೆಲಸ ಮಾಡುವ ರಾಜ್ಯವನ್ನು ನಮೂದಿಸಿ.',
+    provider: 'ನಿಮ್ಮ ಯಂತ್ರೋಪಕರಣ ಅಥವಾ ಕೃಷಿ ಸೇವೆಯ ವ್ಯವಹಾರದ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.',
+    skills: 'ನೀವು ಮಾಡಬಲ್ಲ ಎಲ್ಲಾ ಕೃಷಿ ಕೆಲಸಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
+    wage: 'ನೀವು ನಿರೀಕ್ಷಿಸುವ ದಿನಗೂಲಿಯನ್ನು ರೂಪಾಯಿಗಳಲ್ಲಿ ನಮೂದಿಸಿ.',
+    availability: 'ನೀವು ಸಾಮಾನ್ಯವಾಗಿ ಲಭ್ಯವಿರುವ ದಿನಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
+    terms: 'ಮುಂದುವರಿಯಲು ನಿಯಮಗಳು ಮತ್ತು ಗೌಪ್ಯತಾ ನೀತಿಯನ್ನು ಓದಿ ಒಪ್ಪಿಕೊಳ್ಳಿ.'
+  },
+  hi: {
+    role: 'किसान या कृषि श्रमिक के रूप में पंजीकरण चुनें। मशीनरी प्रदाता मौजूदा प्रदाता विकल्प चुन सकते हैं।',
+    name: 'अपना पूरा नाम लिखें। आगे बढ़ने से पहले वर्तनी जाँचें।',
+    mobile: 'अपना मोबाइल नंबर लिखें और हर अंक जाँचें।',
+    email: 'ऐसा ईमेल पता लिखें जिसे आप खोल सकें। इसी से आप साइन इन करेंगे।',
+    password: 'कम से कम छह अक्षरों का पासवर्ड टाइप करें। पासवर्ड बोलकर न बताएं या साझा न करें।',
+    confirmPassword: 'वही पासवर्ड फिर से टाइप करें। पासवर्ड बोलकर न बताएं।',
+    village: 'जहाँ आप रहते या काम करते हैं, उस गाँव या कस्बे का नाम लिखें।',
+    district: 'जहाँ आप रहते या काम करते हैं, वह जिला चुनें।',
+    state: 'जहाँ आप रहते या काम करते हैं, उस राज्य का नाम लिखें।',
+    provider: 'अपने मशीनरी या कृषि सेवा व्यवसाय का नाम लिखें।',
+    skills: 'वे सभी कृषि गतिविधियाँ चुनें जो आप कर सकते हैं।',
+    wage: 'अपनी अपेक्षित दैनिक मज़दूरी रुपये में लिखें।',
+    availability: 'वे दिन चुनें जिनमें आप आमतौर पर उपलब्ध रहते हैं।',
+    terms: 'आगे बढ़ने के लिए सेवा की शर्तें और गोपनीयता नीति पढ़कर स्वीकार करें।'
+  }
+};
 
 export const RegisterPage = () => {
   const [searchParams] = useSearchParams();
@@ -42,13 +89,14 @@ export const RegisterPage = () => {
   const [workCategories, setWorkCategories] = useState([]);
   const [expectedWage, setExpectedWage] = useState('550');
   const [availableDays, setAvailableDays] = useState(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
-  const [assistedMode, setAssistedMode] = useState(false);
   const [error, setError] = useState('');
+  const [assistantSpeechError, setAssistantSpeechError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { register } = useAuth();
-  const { language, t, speak } = useAccessibility();
+  const { language, t, speak, setLanguage } = useAccessibility();
   const navigate = useNavigate();
+  const assistantLanguage = ['kn', 'hi'].includes(language) ? language : 'en';
 
   const karnatakaDistricts = [
     'Mandya', 'Haveri', 'Belagavi', 'Dharwad', 'Shivamogga', 
@@ -79,6 +127,84 @@ export const RegisterPage = () => {
     update(current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
   };
 
+  const fieldSpeaker = (field, label) => (
+    <RegistrationInstructionSpeakerButton
+      label={assistantLanguage === 'kn'
+        ? `${label} ಸೂಚನೆಗಳನ್ನು ಓದಿ ಕೇಳಿಸಿ`
+        : assistantLanguage === 'hi'
+          ? `${label} के निर्देश सुनें`
+          : `Read ${label} instructions aloud`}
+      text={FIELD_INSTRUCTIONS[assistantLanguage][field]}
+      language={assistantLanguage}
+      onUnsupported={() => setAssistantSpeechError(assistantLanguage === 'kn'
+        ? 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಪಠ್ಯದಿಂದ ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ.'
+        : assistantLanguage === 'hi'
+          ? 'इस ब्राउज़र में टेक्स्ट को आवाज़ में पढ़ना उपलब्ध नहीं है।'
+          : 'Text-to-speech is not supported in this browser.')}
+      onSpoken={() => setAssistantSpeechError('')}
+    />
+  );
+
+  const focusAssistantTarget = (id) => {
+    window.setTimeout(() => {
+      const target = document.getElementById(id);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.focus({ preventScroll: true });
+    }, 100);
+  };
+
+  const applyAssistantTranscript = (step, transcript) => {
+    const value = transcript.trim();
+    const normalized = value.toLocaleLowerCase();
+    const confirmation = assistantLanguage === 'kn'
+      ? 'ಧ್ವನಿ ಗುರುತಿಸಲಾಗಿದೆ. ಮುಂದುವರಿಯುವ ಮೊದಲು ವಿವರವನ್ನು ಪರಿಶೀಲಿಸಿ.'
+      : assistantLanguage === 'hi'
+        ? 'आवाज़ पहचानी गई। आगे बढ़ने से पहले विवरण जाँचें।'
+        : 'Speech recognized. Check the field before continuing.';
+
+    if (step === 'role') {
+      if (/\bfarmer\b|\blandowner\b|ರೈತ|ಭೂಮಾಲೀಕ|किसान|कृषक/.test(normalized)) {
+        setRole('farmer');
+      } else if (/\bworker\b|\blabou?rer\b|ಕೃಷಿ ಕಾರ್ಮಿಕ|ಕಾರ್ಮಿಕ|ಕೂಲಿಗ|कृषि श्रमिक|श्रमिक|मजदूर|मज़दूर|कामगार/.test(normalized)) {
+        setRole('worker');
+      } else if (/\bequipment\b|\bmachinery\b|ಯಂತ್ರೋಪಕರಣ|उपकरण|मशीनरी/.test(normalized)) {
+        setRole('equipment_provider');
+      } else {
+        return assistantLanguage === 'kn'
+          ? 'ಖಾತೆಯ ವಿಧ ಅರ್ಥವಾಗಲಿಲ್ಲ. ರೈತ ಅಥವಾ ಕಾರ್ಮಿಕ ಎಂದು ಹೇಳಿ.'
+          : assistantLanguage === 'hi'
+            ? 'खाते का प्रकार समझ नहीं आया। किसान या श्रमिक कहें।'
+            : 'I did not recognize the account type. Say farmer or worker.';
+      }
+    } else if (step === 'name') {
+      setFullName(value);
+    } else if (step === 'mobile') {
+      setMobileNumber(value);
+    } else if (step === 'village') {
+      setVillage(value);
+    } else if (step === 'state') {
+      setState(value);
+    } else if (step === 'details' && role === 'worker') {
+      const matches = activityOptions
+        .filter(([activity, labelKey]) => (
+          normalized.includes(activity.toLocaleLowerCase()) ||
+          normalized.includes(t(labelKey).toLocaleLowerCase())
+        ))
+        .map(([activity]) => activity);
+      if (!matches.length) {
+        return assistantLanguage === 'kn'
+          ? 'ಕೃಷಿ ಕೆಲಸವನ್ನು ಗುರುತಿಸಲಾಗಲಿಲ್ಲ. ಪಟ್ಟಿಯಲ್ಲಿರುವ ಕೆಲಸದ ಹೆಸರನ್ನು ಹೇಳಿ.'
+          : assistantLanguage === 'hi'
+            ? 'सूची में दिया गया कृषि काम पहचान में नहीं आया। सूची में से काम का नाम बोलें।'
+            : 'I did not recognize a listed activity. Say the name of an activity shown in the list.';
+      }
+      setWorkCategories((current) => [...new Set([...current, ...matches])]);
+    } else if (step === 'details' && role === 'equipment_provider') {
+      setProviderBusinessName(value);
+    }
+    return confirmation;
+  };
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -210,37 +336,33 @@ export const RegisterPage = () => {
       <div className="w-full max-w-3xl px-4 sm:px-6 relative z-10">
         <div className="bg-white py-5 px-4 sm:py-7 sm:px-7 rounded-2xl sm:rounded-3xl shadow-soft border border-forest-100 space-y-4 sm:space-y-5">
           
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => {
-                if (assistedMode) {
-                  setAssistedMode(false);
-                } else {
-                  setAssistedMode(true);
-                  setRole('worker');
-                  speak(t('assistedHelp'));
-                }
+          <div className="space-y-4">
+            <RegistrationVoiceAssistant
+              role={role}
+              onFocusTarget={focusAssistantTarget}
+              onVoiceTranscript={applyAssistantTranscript}
+              language={assistantLanguage}
+              onLanguageChange={(nextLanguage) => {
+                setAssistantSpeechError('');
+                void setLanguage(nextLanguage);
               }}
-              aria-pressed={assistedMode}
-              className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl border-2 border-fresh-300 bg-fresh-50 px-3 py-2.5 text-sm font-extrabold text-forest-900 transition-colors hover:bg-fresh-100 focus:outline-none focus:ring-2 focus:ring-fresh-600"
-            >
-              <Users className="w-5 h-5" aria-hidden="true" />
-              {assistedMode ? t('standardForm') : t('assistedButton')}
-            </button>
+            />
+            {assistantSpeechError && (
+              <p role="status" className="text-sm text-amber-800">{assistantSpeechError}</p>
+            )}
 
-            {assistedMode ? (
-              <div role="status" className="rounded-2xl border border-fresh-200 bg-fresh-50 p-3 sm:p-4 text-left space-y-1.5">
-                <h3 className="text-sm font-extrabold text-forest-900">{t('assistedTitle')}</h3>
-                <p className="text-sm leading-relaxed text-forest-800">{t('assistedHelp')}</p>
-                <p className="text-sm font-bold text-fresh-800">{t('voiceInstructions')}</p>
-              </div>
-            ) : (
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2 text-center">
+            <div>
+              <div className="mb-2 flex items-center justify-center gap-1">
+                <label className="text-xs font-bold uppercase tracking-wider text-stone-600">
                   {t('accountType')}
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 items-stretch gap-3">
+                {fieldSpeaker('role', t('accountType'))}
+              </div>
+              <div
+                id="register-role-selection"
+                tabIndex="-1"
+                className="grid grid-cols-1 sm:grid-cols-3 items-stretch gap-3 rounded-2xl focus:outline-none focus:ring-2 focus:ring-fresh-600"
+              >
               <button
                 type="button"
                 onClick={() => setRole('farmer')}
@@ -304,8 +426,7 @@ export const RegisterPage = () => {
                 </span>
               </button>
                 </div>
-              </div>
-            )}
+            </div>
           </div>
 
           {/* Error Banner */}
@@ -322,9 +443,12 @@ export const RegisterPage = () => {
             {/* Full Name & Mobile */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
-                <label htmlFor="register-full-name" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                {t('legalName')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="register-full-name" className="text-xs sm:text-sm font-bold text-stone-700">
+                    {t('legalName')} *
+                  </label>
+                  {fieldSpeaker('name', t('legalName'))}
+                </div>
                 <div className="flex items-start gap-2">
                 <input
                   id="register-full-name"
@@ -336,14 +460,17 @@ export const RegisterPage = () => {
                   placeholder="e.g. Devegowda C.K."
                   className="min-h-12 flex-1 min-w-0 px-4 py-3 rounded-xl border border-stone-200 text-base bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest-600"
                 />
-                <VoiceInputButton onTranscript={setFullName} label={t('legalName')} />
+                <VoiceInputButton onTranscript={setFullName} label={t('legalName')} speechLanguage={assistantLanguage} />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="register-mobile" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                {t('mobile')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="register-mobile" className="text-xs sm:text-sm font-bold text-stone-700">
+                    {t('mobile')} *
+                  </label>
+                  {fieldSpeaker('mobile', t('mobile'))}
+                </div>
                 <div className="flex items-start gap-2">
                 <input
                   id="register-mobile"
@@ -355,16 +482,19 @@ export const RegisterPage = () => {
                   placeholder="e.g. +91 98451 00011"
                   className="min-h-12 flex-1 min-w-0 px-4 py-3 rounded-xl border border-stone-200 text-base bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest-600"
                 />
-                <VoiceInputButton onTranscript={setMobileNumber} label={t('mobile')} />
+                <VoiceInputButton onTranscript={setMobileNumber} label={t('mobile')} speechLanguage={assistantLanguage} />
                 </div>
               </div>
             </div>
 
             {/* Email Address */}
             <div>
-              <label htmlFor="register-email" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                {t('email')} *
-              </label>
+              <div className="mb-1 flex items-center justify-between gap-1">
+                <label htmlFor="register-email" className="text-xs sm:text-sm font-bold text-stone-700">
+                  {t('email')} *
+                </label>
+                {fieldSpeaker('email', t('email'))}
+              </div>
               <div className="flex items-start gap-2">
               <input
                 id="register-email"
@@ -376,16 +506,19 @@ export const RegisterPage = () => {
                 placeholder="e.g. devegowda.mandya@farm.com"
                 className="min-h-12 flex-1 min-w-0 px-4 py-3 rounded-xl border border-stone-200 text-base bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest-600"
               />
-              <VoiceInputButton onTranscript={setEmail} label={t('email')} />
+              <VoiceInputButton onTranscript={setEmail} label={t('email')} speechLanguage={assistantLanguage} />
               </div>
             </div>
 
             {/* Password & Confirm Password */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
-                <label htmlFor="register-password" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                {t('password')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="register-password" className="text-xs sm:text-sm font-bold text-stone-700">
+                    {t('password')} *
+                  </label>
+                  {fieldSpeaker('password', t('password'))}
+                </div>
                 <div className="relative">
                   <input
                     id="register-password"
@@ -408,9 +541,12 @@ export const RegisterPage = () => {
               </div>
 
               <div>
-                <label htmlFor="register-confirm-password" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                {t('confirmPassword')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="register-confirm-password" className="text-xs sm:text-sm font-bold text-stone-700">
+                    {t('confirmPassword')} *
+                  </label>
+                  {fieldSpeaker('confirmPassword', t('confirmPassword'))}
+                </div>
                 <div className="relative">
                   <input
                     id="register-confirm-password"
@@ -436,9 +572,12 @@ export const RegisterPage = () => {
             {/* Regional Address Details (Karnataka specific) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
               <div>
-                <label htmlFor="register-village" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                  {t('village')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="register-village" className="text-xs sm:text-sm font-bold text-stone-700">
+                    {t('village')} *
+                  </label>
+                  {fieldSpeaker('village', t('village'))}
+                </div>
                 <div className="flex items-start gap-2">
                   <input
                     id="register-village"
@@ -450,14 +589,17 @@ export const RegisterPage = () => {
                     placeholder="e.g. Pandavapura"
                     className="min-h-12 flex-1 min-w-0 px-3.5 py-3 rounded-xl border border-stone-200 text-base bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest-600"
                   />
-                  <VoiceInputButton onTranscript={setVillage} label={t('village')} />
+                  <VoiceInputButton onTranscript={setVillage} label={t('village')} speechLanguage={assistantLanguage} />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="register-district" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                {t('district')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="register-district" className="text-xs sm:text-sm font-bold text-stone-700">
+                    {t('district')} *
+                  </label>
+                  {fieldSpeaker('district', t('district'))}
+                </div>
                 <select
                   id="register-district"
                   value={district}
@@ -472,9 +614,12 @@ export const RegisterPage = () => {
               </div>
 
               <div>
-                <label htmlFor="register-state" className="block text-xs sm:text-sm font-bold text-stone-700 mb-1">
-                {t('state')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="register-state" className="text-xs sm:text-sm font-bold text-stone-700">
+                    {t('state')} *
+                  </label>
+                  {fieldSpeaker('state', t('state'))}
+                </div>
                 <div className="flex items-start gap-2">
                   <input
                     id="register-state"
@@ -486,16 +631,19 @@ export const RegisterPage = () => {
                     placeholder="e.g. Karnataka"
                     className="min-h-12 flex-1 min-w-0 px-3.5 py-3 rounded-xl border border-stone-200 text-base bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest-600"
                   />
-                  <VoiceInputButton onTranscript={setState} label={t('state')} />
+                  <VoiceInputButton onTranscript={setState} label={t('state')} speechLanguage={assistantLanguage} />
                 </div>
               </div>
             </div>
 
             {role === 'equipment_provider' && (
               <div>
-                <label htmlFor="provider-business-name" className="block text-sm font-bold text-stone-700 mb-1">
-                  {t('providerBusinessName')} *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label htmlFor="provider-business-name" className="text-sm font-bold text-stone-700">
+                    {t('providerBusinessName')} *
+                  </label>
+                  {fieldSpeaker('provider', t('providerBusinessName'))}
+                </div>
                 <div className="flex items-start gap-2">
                   <input
                     id="provider-business-name"
@@ -505,16 +653,19 @@ export const RegisterPage = () => {
                     onChange={(event) => setProviderBusinessName(event.target.value)}
                     className="min-h-12 flex-1 min-w-0 px-4 py-3 rounded-xl border border-stone-200 text-base bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest-600"
                   />
-                  <VoiceInputButton onTranscript={setProviderBusinessName} label={t('providerBusinessName')} />
+                  <VoiceInputButton onTranscript={setProviderBusinessName} label={t('providerBusinessName')} speechLanguage={assistantLanguage} />
                 </div>
               </div>
             )}
 
             {role === 'worker' && (
               <section className="rounded-2xl border border-fresh-200 bg-fresh-50/50 p-4 space-y-4" aria-labelledby="worker-details-heading">
-                <h3 id="worker-details-heading" className="text-base font-extrabold text-forest-900">
-                  {t('workCategories')}
-                </h3>
+                <div className="flex items-center justify-between gap-1">
+                  <h3 id="worker-details-heading" tabIndex="-1" className="text-base font-extrabold text-forest-900 focus:outline-none">
+                    {t('workCategories')}
+                  </h3>
+                  {fieldSpeaker('skills', t('workCategories'))}
+                </div>
                 <p className="text-sm text-stone-600">{t('selectMultipleActivities')}</p>
                 <fieldset>
                   <legend className="sr-only">{t('workCategories')}</legend>
@@ -534,9 +685,12 @@ export const RegisterPage = () => {
                 </fieldset>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="worker-expected-wage" className="block text-sm font-bold text-stone-700 mb-1">
-                      {t('expectedWage')} *
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-1">
+                      <label htmlFor="worker-expected-wage" className="text-sm font-bold text-stone-700">
+                        {t('expectedWage')} *
+                      </label>
+                      {fieldSpeaker('wage', t('expectedWage'))}
+                    </div>
                     <input
                       id="worker-expected-wage"
                       type="number"
@@ -550,7 +704,10 @@ export const RegisterPage = () => {
                     />
                   </div>
                   <fieldset>
-                    <legend className="block text-sm font-bold text-stone-700 mb-2">{t('availabilityDays')}</legend>
+                    <legend className="mb-2 flex items-center gap-1 text-sm font-bold text-stone-700">
+                      <span>{t('availabilityDays')}</span>
+                      {fieldSpeaker('availability', t('availabilityDays'))}
+                    </legend>
                     <div className="grid grid-cols-2 gap-2">
                       {dayOptions.map(([value, labelKey]) => (
                         <label key={value} className="flex min-h-10 items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-sm text-forest-900 cursor-pointer">
@@ -571,22 +728,26 @@ export const RegisterPage = () => {
 
             {/* Terms and Conditions Acceptance */}
             <div className="pt-1">
-              <label htmlFor="register-terms" className="flex items-start gap-2.5 cursor-pointer select-none">
-                <input
-                  id="register-terms"
-                  type="checkbox"
-                  required
-                  checked={agreeTerms}
-                  onChange={(e) => setAgreeTerms(e.target.checked)}
-                  className="w-5 h-5 mt-0.5 shrink-0 rounded text-forest-700 focus:ring-forest-600 border-stone-300"
-                />
-                <span className="text-sm text-stone-700 leading-snug">
-                  {t('terms')}
-                </span>
-              </label>
+              <div className="flex items-start gap-1">
+                <label htmlFor="register-terms" className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    id="register-terms"
+                    type="checkbox"
+                    required
+                    checked={agreeTerms}
+                    onChange={(e) => setAgreeTerms(e.target.checked)}
+                    className="w-5 h-5 mt-0.5 shrink-0 rounded text-forest-700 focus:ring-forest-600 border-stone-300"
+                  />
+                  <span className="text-sm text-stone-700 leading-snug">
+                    {t('terms')}
+                  </span>
+                </label>
+                {fieldSpeaker('terms', t('terms'))}
+              </div>
             </div>
 
             <Button
+              id="register-submit-button"
               type="submit"
               variant={role === 'farmer' ? 'primary' : 'accent'}
               size="md"

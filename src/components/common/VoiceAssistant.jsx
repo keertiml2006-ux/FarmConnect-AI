@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bot, Mic, MicOff, Minus, MessageCircle, Send, Trash2, Volume2, X } from 'lucide-react';
-import { SUPPORTED_LANGUAGES, useAccessibility, useSpeechInput } from '../../context/AccessibilityContext';
+import { SUPPORTED_LANGUAGES } from '../../constants/languages';
+import { useAccessibility, useSpeechInput } from '../../context/AccessibilityContext';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 
@@ -282,12 +283,18 @@ const VoiceAssistant = () => {
             </button>
           )}
 
+          {listening && (
+            <p role="status" className="px-3 pb-1 text-xs font-semibold text-forest-700">
+              {t('listening')}
+            </p>
+          )}
           {speechError && <p role="status" className="px-3 pb-1 text-xs text-red-700">{speechError}</p>}
           <form onSubmit={sendMessage} className="flex items-center gap-2 border-t border-stone-100 bg-white p-3">
             <button
               type="button"
               onClick={handleMicrophone}
-              aria-label={t('assistantMic')}
+              aria-label={listening ? t('stopListening') : t('assistantMic')}
+              title={listening ? t('stopListening') : t('assistantMic')}
               aria-pressed={listening}
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
                 listening ? 'animate-pulse bg-red-100 text-red-700' : 'bg-fresh-100 text-forest-800'

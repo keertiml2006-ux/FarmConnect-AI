@@ -24,4 +24,4 @@ services:
       - key: ADMIN_SETUP_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        sync: false
+        value: https://farm-connect-ai-nu.vercel.app

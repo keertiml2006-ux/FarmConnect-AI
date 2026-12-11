@@ -1,18 +1,15 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Languages, Sprout, Volume2 } from 'lucide-react';
-import { SUPPORTED_LANGUAGES, useAccessibility } from '../../context/AccessibilityContext';
+import { SUPPORTED_LANGUAGES } from '../../constants/languages';
+import { useAccessibility } from '../../context/AccessibilityContext';
 
 const LanguageSelectionPage = () => {
   const { language, setLanguage, speak, t } = useAccessibility();
   const navigate = useNavigate();
 
   const continueToRegistration = () => {
-    try {
-      window.localStorage.setItem('fc_language_selected', 'true');
-    } catch {
-      // The selection remains active in memory for this visit.
-    }
+    void setLanguage(language);
     navigate('/register', { replace: true });
   };
 

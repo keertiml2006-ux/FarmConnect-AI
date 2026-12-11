@@ -1,6 +1,7 @@
 import React from 'react';
 import { Languages } from 'lucide-react';
-import { SUPPORTED_LANGUAGES, useAccessibility } from '../../context/AccessibilityContext';
+import { SUPPORTED_LANGUAGES } from '../../constants/languages';
+import { useAccessibility } from '../../context/AccessibilityContext';
 
 const LanguageSelector = ({ className = '' }) => {
   const { language, setLanguage, languageSaveError, t } = useAccessibility();

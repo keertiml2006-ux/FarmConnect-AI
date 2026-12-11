@@ -1,13 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import api from '../services/api';
-
-export const SUPPORTED_LANGUAGES = [
-  { code: 'kn', label: 'ಕನ್ನಡ', speech: 'kn-IN' },
-  { code: 'en', label: 'English', speech: 'en-IN' },
-  { code: 'hi', label: 'हिन्दी', speech: 'hi-IN' },
-  { code: 'te', label: 'తెలుగు', speech: 'te-IN' }
-];
+import { SUPPORTED_LANGUAGES } from '../constants/languages';
 
 const translations = {
   en: {
@@ -149,7 +143,7 @@ const translations = {
     voiceError: 'Could not hear that. Please try again or type instead.',
     voiceNoMicrophone: 'No microphone was found. Connect a microphone or type instead.',
     voiceMicrophoneUnavailable: 'The microphone is busy or unavailable. Close other apps using it, then try again or type.',
-    voicePermissionUnavailable: 'Microphone access needs a secure page (HTTPS or localhost). Open the site securely or type instead.',
+    voicePermissionUnavailable: 'This page uses an HTTP network address, so the browser blocks microphone access. Open it through HTTPS (or localhost on this device), or type instead.',
     voiceNoSpeech: 'No speech was detected. Move closer to the microphone, speak clearly, or type instead.',
     voiceNetwork: 'Speech recognition could not reach its service. Check your internet connection and try again or type.',
     voiceServiceUnavailable: 'The browser speech service is unavailable. Try again later or type instead.',
@@ -365,7 +359,7 @@ const translations = {
     voiceError: 'ಧ್ವನಿ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
     voiceNoMicrophone: 'ಮೈಕ್ರೊಫೋನ್ ಕಂಡುಬಂದಿಲ್ಲ. ಮೈಕ್ರೊಫೋನ್ ಸಂಪರ್ಕಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
     voiceMicrophoneUnavailable: 'ಮೈಕ್ರೊಫೋನ್ ಬಳಕೆಯಲ್ಲಿದೆ ಅಥವಾ ಲಭ್ಯವಿಲ್ಲ. ಇತರ ಆ್ಯಪ್‌ಗಳನ್ನು ಮುಚ್ಚಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
-    voicePermissionUnavailable: 'ಮೈಕ್ರೊಫೋನ್ ಬಳಕೆಗೆ HTTPS ಅಥವಾ localhost ಅಗತ್ಯವಿದೆ. ಸುರಕ್ಷಿತ ಪುಟ ತೆರೆಯಿರಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
+    voicePermissionUnavailable: 'ಈ ಪುಟ HTTP ನೆಟ್‌ವರ್ಕ್ ವಿಳಾಸವನ್ನು ಬಳಸುತ್ತಿದೆ, ಆದ್ದರಿಂದ ಬ್ರೌಸರ್ ಮೈಕ್ರೊಫೋನ್ ಪ್ರವೇಶವನ್ನು ನಿರ್ಬಂಧಿಸಿದೆ. HTTPS ಮೂಲಕ (ಅಥವಾ ಇದೇ ಸಾಧನದಲ್ಲಿ localhost ಮೂಲಕ) ತೆರೆಯಿರಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
     voiceNoSpeech: 'ಮಾತು ಕೇಳಿಸಲಿಲ್ಲ. ಮೈಕ್ರೊಫೋನ್ ಹತ್ತಿರ ಸ್ಪಷ್ಟವಾಗಿ ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
     voiceNetwork: 'ಧ್ವನಿ ಸೇವೆಗೆ ಸಂಪರ್ಕಿಸಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
     voiceServiceUnavailable: 'ಬ್ರೌಸರ್ ಧ್ವನಿ ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
@@ -970,28 +964,40 @@ export const useAccessibility = () => {
 export const useSpeechInput = () => {
   const { language, t } = useAccessibility();
   const recognitionRef = useRef(null);
-  const startAttemptRef = useRef(0);
-  const recognitionStartedRef = useRef(false);
-  const manualStopRef = useRef(false);
+  const restartTimerRef = useRef(null);
+  const sessionRef = useRef(0);
+  const listeningRef = useRef(false);
+  const shouldRestartRef = useRef(false);
+  const transcriptRef = useRef('');
   const [listening, setListening] = useState(false);
   const [speechError, setSpeechError] = useState('');
 
   const stop = useCallback(() => {
-    startAttemptRef.current += 1;
-    manualStopRef.current = true;
-    if (recognitionRef.current && recognitionStartedRef.current) {
+    shouldRestartRef.current = false;
+    if (restartTimerRef.current) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+
+    const recognition = recognitionRef.current;
+    listeningRef.current = false;
+    setListening(false);
+    if (recognition) {
       try {
-        recognitionRef.current.stop();
+        recognition.stop();
       } catch {
-        recognitionRef.current.abort();
+        sessionRef.current += 1;
+        recognitionRef.current = null;
+        try {
+          recognition.abort();
+        } catch {
+          // Recognition can already be inactive.
+        }
       }
     }
-    recognitionRef.current = null;
-    recognitionStartedRef.current = false;
-    setListening(false);
   }, []);
 
-  const start = useCallback(async (onTranscript) => {
+  const start = useCallback((onTranscript, recognitionLanguage = language) => {
     setSpeechError('');
     const Recognition = typeof window !== 'undefined'
       ? window.SpeechRecognition || window.webkitSpeechRecognition
@@ -1002,10 +1008,17 @@ export const useSpeechInput = () => {
       return;
     }
 
-    stop();
-    const attempt = ++startAttemptRef.current;
-    manualStopRef.current = false;
-    setListening(true);
+    if (listeningRef.current) return;
+    if (recognitionRef.current) {
+      const previousRecognition = recognitionRef.current;
+      sessionRef.current += 1;
+      recognitionRef.current = null;
+      try {
+        previousRecognition.abort();
+      } catch {
+        // Recognition can already be inactive.
+      }
+    }
 
     if (
       !window.isSecureContext &&
@@ -1016,99 +1029,110 @@ export const useSpeechInput = () => {
       return;
     }
 
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setListening(false);
-      setSpeechError(t('voicePermissionUnavailable'));
-      return;
-    }
+    const session = ++sessionRef.current;
+    shouldRestartRef.current = true;
+    transcriptRef.current = '';
 
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (error) {
-      if (attempt !== startAttemptRef.current) return;
-      setListening(false);
-      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-        setSpeechError(t('voiceDenied'));
-      } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-        setSpeechError(t('voiceNoMicrophone'));
-      } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
-        setSpeechError(t('voiceMicrophoneUnavailable'));
-      } else {
+    const startRecognition = () => {
+      if (sessionRef.current !== session || !shouldRestartRef.current) return;
+
+      let recognition;
+      try {
+        recognition = new Recognition();
+      } catch {
+        shouldRestartRef.current = false;
+        listeningRef.current = false;
+        setListening(false);
         setSpeechError(t('voiceError'));
+        return;
       }
-      return;
-    }
 
-    stream.getTracks().forEach((track) => track.stop());
-    if (attempt !== startAttemptRef.current) return;
-
-    let receivedResult = false;
-    let recognitionFailed = false;
-    let recognition;
-    try {
-      recognition = new Recognition();
-    } catch {
-      setListening(false);
-      setSpeechError(t('voiceError'));
-      return;
-    }
-    recognitionRef.current = recognition;
-    recognition.lang = SUPPORTED_LANGUAGES.find((item) => item.code === language)?.speech || 'en-IN';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.continuous = false;
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[event.resultIndex]?.[0]?.transcript?.trim();
-      if (transcript) {
-        receivedResult = true;
-        onTranscript(transcript);
-      }
-    };
-    recognition.onerror = (event) => {
-      recognitionFailed = true;
-      const errors = {
-        'not-allowed': 'voiceDenied',
-        'service-not-allowed': 'voiceServiceUnavailable',
-        'audio-capture': 'voiceNoMicrophone',
-        'no-speech': 'voiceNoSpeech',
-        network: 'voiceNetwork',
-        'language-not-supported': 'voiceLanguageUnsupported'
+      recognitionRef.current = recognition;
+      recognition.lang = SUPPORTED_LANGUAGES.find((item) => item.code === recognitionLanguage)?.speech || 'en-IN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.continuous = true;
+      recognition.onstart = () => {
+        if (sessionRef.current !== session) return;
+        listeningRef.current = true;
+        setListening(true);
+        setSpeechError('');
       };
-      if (event.error !== 'aborted' || !manualStopRef.current) {
-        setSpeechError(t(errors[event.error] || 'voiceError'));
-      }
-      setListening(false);
-      recognitionRef.current = null;
-      recognitionStartedRef.current = false;
-    };
-    recognition.onend = () => {
-      if (recognitionRef.current !== recognition) return;
-      setListening(false);
-      recognitionRef.current = null;
-      recognitionStartedRef.current = false;
-      if (!receivedResult && !recognitionFailed && !manualStopRef.current) {
-        setSpeechError(t('voiceNoSpeech'));
+      recognition.onresult = (event) => {
+        if (sessionRef.current !== session) return;
+        const newResults = [];
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          if (event.results[index].isFinal) {
+            const text = event.results[index][0]?.transcript?.trim();
+            if (text) newResults.push(text);
+          }
+        }
+        if (newResults.length) {
+          transcriptRef.current = [transcriptRef.current, ...newResults].filter(Boolean).join(' ');
+          onTranscript(transcriptRef.current);
+          setSpeechError('');
+        }
+      };
+      recognition.onerror = (event) => {
+        if (sessionRef.current !== session) return;
+        const errors = {
+          'not-allowed': 'voiceDenied',
+          'service-not-allowed': 'voiceServiceUnavailable',
+          'audio-capture': 'voiceNoMicrophone',
+          'no-speech': 'voiceNoSpeech',
+          network: 'voiceNetwork',
+          'language-not-supported': 'voiceLanguageUnsupported'
+        };
+        if (event.error === 'aborted' && !shouldRestartRef.current) return;
+        const errorKey = errors[event.error] || 'voiceError';
+        setSpeechError(t(errorKey));
+        if (event.error !== 'no-speech') {
+          shouldRestartRef.current = false;
+          recognitionRef.current = null;
+          listeningRef.current = false;
+          setListening(false);
+        }
+      };
+      recognition.onend = () => {
+        if (sessionRef.current !== session) return;
+        recognitionRef.current = null;
+        if (!shouldRestartRef.current) {
+          listeningRef.current = false;
+          setListening(false);
+          return;
+        }
+        restartTimerRef.current = window.setTimeout(() => {
+          restartTimerRef.current = null;
+          startRecognition();
+        }, 250);
+      };
+
+      try {
+        recognition.start();
+        listeningRef.current = true;
+        setListening(true);
+      } catch (error) {
+        shouldRestartRef.current = false;
+        recognitionRef.current = null;
+        listeningRef.current = false;
+        setListening(false);
+        setSpeechError(error.name === 'NotAllowedError' ? t('voiceDenied') : t('voiceError'));
       }
     };
 
-    try {
-      recognition.start();
-      recognitionStartedRef.current = true;
-    } catch (error) {
-      recognitionRef.current = null;
-      recognitionStartedRef.current = false;
-      setListening(false);
-      setSpeechError(error.name === 'NotAllowedError'
-        ? t('voiceDenied')
-        : t('voiceError'));
-    }
-  }, [language, stop, t]);
+    startRecognition();
+  }, [language, t]);
 
   useEffect(() => () => {
-    if (recognitionRef.current && recognitionStartedRef.current) {
-      recognitionRef.current.abort();
+    sessionRef.current += 1;
+    shouldRestartRef.current = false;
+    if (restartTimerRef.current) window.clearTimeout(restartTimerRef.current);
+    try {
+      recognitionRef.current?.abort();
+    } catch {
+      // Recognition can already be inactive.
     }
+    recognitionRef.current = null;
   }, []);
 
   return { listening, speechError, start, stop };
